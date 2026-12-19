@@ -11,8 +11,8 @@ PEN = re.compile(r"\b(EH|IH)[12] [NM]\b")
 PEN_STOP = {"i'm", "im", "mm", "mmm", "hm", "hmm", "m", "n"}
 FINAL_CLUSTER = re.compile(r"(?:^| )[A-Z]+ [A-Z]+$")
 
-MIN_WORDS = 10 
-Z_CLIP = 3 
+MIN_WORDS = 10
+Z_CLIP = 3
 
 _g2p = None
 word_phones = {}
@@ -28,11 +28,17 @@ def phones(word):
 
 
 def pen_words(text):
-    return [w for w in normalize(text).split() if w not in PEN_STOP and PEN.search(phones(w))]
+    return [
+        w
+        for w in normalize(text).split()
+        if w not in PEN_STOP and PEN.search(phones(w))
+    ]
 
 
 def cluster_words(text):
-    return [w for w in normalize(text).split() if FINAL_CLUSTER.search(phones(w))]
+    return [
+        w for w in normalize(text).split() if FINAL_CLUSTER.search(phones(w))
+    ]
 
 
 def syllables(word):
@@ -61,13 +67,20 @@ ENV_LETTERS = {
 
 
 def env_letters(word, feature):
-    spans = [range(*m.span()) for m in ENV_LETTERS[feature].finditer(word)] or [range(len(word))]
+    spans = [
+        range(*m.span()) for m in ENV_LETTERS[feature].finditer(word)
+    ] or [range(len(word))]
     return [i for span in spans for i in span]
 
 
 def eval_mask(transcripts, eval_csv):
     eval_refs = set(pandas.read_csv(eval_csv).reference.fillna(""))
-    return pandas.Series(transcripts).fillna("").map(lambda t: re.sub(r"<.*?>", "", t).strip()).isin(eval_refs)
+    return (
+        pandas.Series(transcripts)
+        .fillna("")
+        .map(lambda t: re.sub(r"<.*?>", "", t).strip())
+        .isin(eval_refs)
+    )
 
 
 def zscore(x, z_clip=Z_CLIP):
@@ -85,9 +98,20 @@ def diversity_scores(texts, min_words=MIN_WORDS, z_clip=Z_CLIP, verbose=True):
         rate = (sites.map(len) / n_words).where(scored)
         zs.append(zscore(rate, z_clip))
         if verbose:
-            top = Counter(w for words in sites[scored] for w in words).most_common(10)
-            print(f"{name}: {(rate > 0).sum()} scored rows with a site, mean {100 * rate.mean():.2f} "
-                  f"(SD {100 * rate.std():.2f}) sites per 100 words; top words: {top}")
+            top = Counter(
+                w for words in sites[scored] for w in words
+            ).most_common(10)
+            print(
+                f"{name}: {(rate > 0).sum()} scored rows with a site, mean {100 * rate.mean():.2f} "
+                f"(SD {100 * rate.std():.2f}) sites per 100 words; top words: {top}"
+            )
     if verbose:
-        print(f"rows: {len(texts)}, scored (>= {min_words} words): {scored.sum()}")
-    return pandas.concat(zs, axis=1).mean(axis=1, skipna=False).fillna(0.0).rename("diversity")
+        print(
+            f"rows: {len(texts)}, scored (>= {min_words} words): {scored.sum()}"
+        )
+    return (
+        pandas.concat(zs, axis=1)
+        .mean(axis=1, skipna=False)
+        .fillna(0.0)
+        .rename("diversity")
+    )

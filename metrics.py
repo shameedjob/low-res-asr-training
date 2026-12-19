@@ -9,17 +9,17 @@ def error_rate(ref, hyp):
     # d[i][j] = edit distance between ref[:i] and hyp[:j]
     d = [[0] * (H + 1) for _ in range(R + 1)]
     for i in range(R + 1):
-        d[i][0] = i          # delete all i ref tokens
+        d[i][0] = i  # delete all i ref tokens
     for j in range(H + 1):
-        d[0][j] = j          # insert all j hyp tokens
+        d[0][j] = j  # insert all j hyp tokens
 
     for i in range(1, R + 1):
         for j in range(1, H + 1):
-            cost = 0 if ref[i-1] == hyp[j-1] else 1
+            cost = 0 if ref[i - 1] == hyp[j - 1] else 1
             d[i][j] = min(
-                d[i-1][j] + 1,        # deletion
-                d[i][j-1] + 1,        # insertion
-                d[i-1][j-1] + cost,   # substitution / match
+                d[i - 1][j] + 1,  # deletion
+                d[i][j - 1] + 1,  # insertion
+                d[i - 1][j - 1] + cost,  # substitution / match
             )
 
     return d[R][H] / R if R > 0 else float(H > 0)
@@ -49,18 +49,24 @@ class G2PTranslator:
         return self.g2p(text)
 
     def phonemes(self, text) -> list[str]:
-        return [x for x in self.text_to_cmu(text) if x != ' ']
+        return [x for x in self.text_to_cmu(text) if x != " "]
 
     def per(self, reference, hypothesis):
         return error_rate(self.phonemes(reference), self.phonemes(hypothesis))
 
     def soft_per(self, reference, hypothesis):
-        return cer(" ".join(self.phonemes(reference)), " ".join(self.phonemes(hypothesis)))
+        return cer(
+            " ".join(self.phonemes(reference)),
+            " ".join(self.phonemes(hypothesis)),
+        )
 
 
-def add_phonemes(dataset, g2p, text_col="transcription", out_col="phonemes", clean=None):
+def add_phonemes(
+    dataset, g2p, text_col="transcription", out_col="phonemes", clean=None
+):
     clean = clean or (lambda t: t)
     return dataset.map(
         lambda texts: {out_col: [g2p.phonemes(clean(t)) for t in texts]},
-        input_columns=[text_col], batched=True,
+        input_columns=[text_col],
+        batched=True,
     )
